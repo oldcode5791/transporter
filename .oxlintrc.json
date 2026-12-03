@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc"],
+  "rules": {
+    "no-unused-vars": "warn",
+    "no-var": "error",
+    "eqeqeq": "error",
+    "no-eval": "error",
+    "no-async-promise-executor": "error",
+    "no-await-in-loop": "warn",
+    "no-template-curly-in-string": "error",
+    "no-with": "error",
+    "no-prototype-builtins": "off",
+    "no-array-constructor": "error",
+    "prefer-const": "warn",
+    "prefer-arrow-callback": "warn",
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "react/jsx-no-useless-fragment": "error",
+    "react/jsx-key": "error",
+    "react/no-array-index-key": "warn"
+  }
+}

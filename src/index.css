@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --reader-font-size: 18px;
+    --reader-line-height: 2rem;
+    --reader-max-width: 65rem;
+  }
+
+  * {
+    border-color: theme("colors.slate.800");
+  }
+
+  body {
+    @apply bg-slate-950 text-slate-300 antialiased;
+    min-height: 100dvh;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-cyan-500 outline-offset-2;
+  }
+}
+
+@layer components {
+  .reader-content {
+    max-width: var(--reader-max-width);
+    margin: 0 auto;
+    font-size: var(--reader-font-size);
+    line-height: var(--reader-line-height);
+  }
+
+  .reader-content h1 {
+    @apply text-3xl font-bold mb-6;
+  }
+
+  .reader-content h2 {
+    @apply text-2xl font-semibold mb-4 mt-8;
+  }
+
+  .reader-content h3 {
+    @apply text-xl font-semibold mb-3 mt-6;
+  }
+
+  .reader-content p {
+    @apply mb-4;
+  }
+
+  .reader-content a {
+    @apply underline underline-offset-2 decoration-cyan-500 hover:text-cyan-400;
+  }
+
+  .reader-content img {
+    @apply max-w-full rounded-lg my-4;
+  }
+
+  .reader-content blockquote {
+    @apply border-l-4 border-cyan-500 pl-4 italic my-4 text-slate-400;
+  }
+
+  .reader-content ul,
+  .reader-content ol {
+    @apply mb-4 pl-6;
+  }
+
+  .reader-content li {
+    @apply mb-1;
+  }
+
+  .reader-content pre {
+    @apply bg-slate-800 rounded-lg p-4 my-4 overflow-x-auto;
+  }
+
+  .reader-content code {
+    @apply bg-slate-800 rounded px-1.5 py-0.5 text-sm;
+  }
+
+  .reader-content figure {
+    @apply my-4;
+  }
+
+  .reader-content figcaption {
+    @apply text-sm text-slate-500 text-center mt-2;
+  }
+}
