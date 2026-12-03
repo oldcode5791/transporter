@@ -1,106 +1,153 @@
-import InfoTooltip from "./InfoTooltip";
+import { useId } from "react";
+import {
+  MAX_FONT_SIZE,
+  MAX_LINE_HEIGHT,
+  MIN_FONT_SIZE,
+  MIN_LINE_HEIGHT,
+  type ReaderLineWidth,
+  type ReaderTheme,
+} from "@/utils/constants";
+import { InfoTooltip } from "./InfoTooltip";
 
 interface ReaderControlsProps {
   fontSize: number;
   lineHeight: number;
-  theme: "light" | "sepia" | "dark";
-  rawMode: boolean;
+  lineWidth: ReaderLineWidth;
+  theme: ReaderTheme;
   onFontSizeChange: (size: number) => void;
   onLineHeightChange: (height: number) => void;
-  onThemeChange: (theme: "light" | "sepia" | "dark") => void;
-  onRawModeChange: (raw: boolean) => void;
+  onLineWidthChange: (width: ReaderLineWidth) => void;
+  onThemeChange: (theme: ReaderTheme) => void;
 }
 
-export default function ReaderControls({
+const THEME_OPTIONS: { value: ReaderTheme; label: string }[] = [
+  { value: "dark", label: "Dark" },
+  { value: "sepia", label: "Sepia" },
+  { value: "light", label: "Light" },
+];
+
+const WIDTH_OPTIONS: { value: ReaderLineWidth; label: string }[] = [
+  { value: "narrow", label: "Narrow" },
+  { value: "medium", label: "Medium" },
+  { value: "wide", label: "Wide" },
+];
+
+/**
+ * Typography, line width, and reading surface theme toolbar.
+ * Uses data-driven option groups with accessible labels and plain-English InfoTooltips.
+ */
+export function ReaderControls({
   fontSize,
   lineHeight,
+  lineWidth,
   theme,
-  rawMode,
   onFontSizeChange,
   onLineHeightChange,
+  onLineWidthChange,
   onThemeChange,
-  onRawModeChange,
 }: ReaderControlsProps) {
-  const themes: { value: "light" | "sepia" | "dark"; label: string }[] = [
-    { value: "light", label: "Light" },
-    { value: "sepia", label: "Sepia" },
-    { value: "dark", label: "Dark" },
-  ];
+  const fontId = useId();
+  const spacingId = useId();
+  const widthLabelId = useId();
+  const themeLabelId = useId();
 
   return (
-    <div className="flex flex-wrap items-center gap-4 text-sm" role="toolbar" aria-label="Reader settings">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 text-xs" role="toolbar" aria-label="Reader settings">
+      {/* Font size slider */}
       <div className="flex items-center gap-2">
-        <label htmlFor="font-size-slider" className="text-slate-400 flex items-center gap-1">
-          Font
-          <InfoTooltip text="Adjust the article font size between 14px and 28px." />
+        <label htmlFor={fontId} className="text-slate-300 font-medium inline-flex items-center gap-1">
+          <span>Font</span>
+          <InfoTooltip text={`Adjust article text size between ${MIN_FONT_SIZE}px and ${MAX_FONT_SIZE}px.`} />
         </label>
         <input
-          id="font-size-slider"
+          id={fontId}
           type="range"
-          min={14}
-          max={28}
+          min={MIN_FONT_SIZE}
+          max={MAX_FONT_SIZE}
           step={1}
           value={fontSize}
           onChange={(e) => onFontSizeChange(Number(e.target.value))}
-          className="w-24 accent-cyan-500"
-          aria-valuemin={14}
-          aria-valuemax={28}
-          aria-valuenow={fontSize}
+          className="w-20 sm:w-24 accent-cyan-500 cursor-pointer"
         />
-        <span className="text-slate-500 w-8 text-right tabular-nums">{fontSize}px</span>
+        <span className="text-slate-400 w-9 text-right tabular-nums font-mono">{fontSize}px</span>
       </div>
 
+      {/* Unitless line spacing slider */}
       <div className="flex items-center gap-2">
-        <label htmlFor="line-height-slider" className="text-slate-400 flex items-center gap-1">
-          Spacing
-          <InfoTooltip text="Adjust line spacing for comfortable reading." />
+        <label htmlFor={spacingId} className="text-slate-300 font-medium inline-flex items-center gap-1">
+          <span>Spacing</span>
+          <InfoTooltip text="Adjust vertical line spacing relative to the current font size." />
         </label>
         <input
-          id="line-height-slider"
+          id={spacingId}
           type="range"
-          min={1.4}
-          max={3}
+          min={MIN_LINE_HEIGHT}
+          max={MAX_LINE_HEIGHT}
           step={0.1}
           value={lineHeight}
           onChange={(e) => onLineHeightChange(Number(e.target.value))}
-          className="w-24 accent-cyan-500"
-          aria-valuemin={1.4}
-          aria-valuemax={3}
-          aria-valuenow={lineHeight}
+          className="w-20 sm:w-24 accent-cyan-500 cursor-pointer"
         />
-        <span className="text-slate-500 w-10 text-right tabular-nums">{lineHeight.toFixed(1)}</span>
+        <span className="text-slate-400 w-7 text-right tabular-nums font-mono">{lineHeight.toFixed(1)}</span>
       </div>
 
-      <div className="flex items-center gap-1" role="group" aria-label="Theme">
-        {themes.map(({ value, label }) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => onThemeChange(value)}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-              theme === value
-                ? "bg-cyan-600 text-white"
-                : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200"
-            }`}
-            aria-pressed={theme === value}
-          >
-            {label}
-          </button>
-        ))}
+      {/* Column line width selector */}
+      <div className="flex items-center gap-1.5">
+        <span id={widthLabelId} className="text-slate-300 font-medium inline-flex items-center gap-1">
+          <span>Width</span>
+          <InfoTooltip text="Choose how wide the article column stretches across the page." />
+        </span>
+        <div
+          role="group"
+          aria-labelledby={widthLabelId}
+          className="inline-flex items-center gap-0.5 bg-slate-950 p-0.5 rounded-lg border border-slate-800"
+        >
+          {WIDTH_OPTIONS.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => onLineWidthChange(value)}
+              aria-pressed={lineWidth === value}
+              className={`px-2 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                lineWidth === value
+                  ? "bg-cyan-600 text-white"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <button
-        type="button"
-        onClick={() => onRawModeChange(!rawMode)}
-        className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-          rawMode
-            ? "bg-cyan-600 text-white"
-            : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200"
-        }`}
-        aria-pressed={rawMode}
-      >
-        Raw
-      </button>
+      {/* Scoped reading surface theme selector */}
+      <div className="flex items-center gap-1.5">
+        <span id={themeLabelId} className="text-slate-300 font-medium inline-flex items-center gap-1">
+          <span>Paper</span>
+          <InfoTooltip text="Switch the article reading surface between Dark, warm Sepia, and bright Light." />
+        </span>
+        <div
+          role="group"
+          aria-labelledby={themeLabelId}
+          className="inline-flex items-center gap-0.5 bg-slate-950 p-0.5 rounded-lg border border-slate-800"
+        >
+          {THEME_OPTIONS.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => onThemeChange(value)}
+              aria-pressed={theme === value}
+              className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                theme === value
+                  ? "bg-cyan-600 text-white"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

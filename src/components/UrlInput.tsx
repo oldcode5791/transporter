@@ -1,4 +1,6 @@
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect, useId, type FormEvent } from "react";
+import { MAX_URL_LENGTH } from "@/utils/constants";
+import { InfoTooltip } from "./InfoTooltip";
 
 interface UrlInputProps {
   onSubmit: (url: string) => void;
@@ -6,15 +8,34 @@ interface UrlInputProps {
   error: string | null;
 }
 
-export default function UrlInput({ onSubmit, loading, error }: UrlInputProps) {
+/**
+ * Prepends https:// when a user pastes a bare domain such as "example.com/post"
+ * so standard article URLs do not fail validation.
+ */
+function normalizeUrlInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+/**
+ * URL submission card with clipboard paste-and-go, loading indicator, and accessible
+ * status/error feedback.
+ */
+export function UrlInput({ onSubmit, loading, error }: UrlInputProps) {
   const [url, setUrl] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const inputId = useId();
+  const helpId = useId();
 
   const handleSubmit = useCallback(
-    (e: React.FormEvent) => {
+    (e: FormEvent) => {
       e.preventDefault();
-      const trimmed = url.trim();
-      if (trimmed) onSubmit(trimmed);
+      const normalized = normalizeUrlInput(url);
+      if (!normalized) return;
+      setUrl(normalized);
+      onSubmit(normalized);
     },
     [url, onSubmit]
   );
@@ -22,10 +43,13 @@ export default function UrlInput({ onSubmit, loading, error }: UrlInputProps) {
   const handlePaste = useCallback(async () => {
     try {
       const text = await navigator.clipboard.readText();
-      setUrl(text);
-      if (text.trim()) onSubmit(text.trim());
+      const normalized = normalizeUrlInput(text);
+      if (!normalized) return;
+      setUrl(normalized);
+      onSubmit(normalized);
     } catch {
-      // Clipboard access denied — user can paste manually
+      // Clipboard access denied — focus the input so the user can paste manually.
+      inputRef.current?.focus();
     }
   }, [onSubmit]);
 
@@ -34,64 +58,83 @@ export default function UrlInput({ onSubmit, loading, error }: UrlInputProps) {
   }, []);
 
   return (
-    <form onSubmit={handleSubmit} className="w-full max-w-2xl mx-auto">
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <label htmlFor="url-input" className="sr-only">
-            Enter a URL to extract clean content
+    <section className="w-full max-w-3xl mx-auto bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5">
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="flex items-center gap-1.5 mb-2">
+          <label htmlFor={inputId} className="text-xs font-semibold uppercase tracking-wide text-slate-300">
+            Article URL
           </label>
-          <input
-            ref={inputRef}
-            id="url-input"
-            type="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="Paste a URL and press Enter…"
-            disabled={loading}
-            maxLength={2048}
-            className="w-full px-4 py-3 bg-slate-900 border border-slate-800 rounded-lg text-slate-200 placeholder-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            aria-describedby="url-help"
-          />
+          <InfoTooltip text="Paste any public article web address. Transporter strips ads, popups, and trackers into a clean reading view." />
         </div>
-        <button
-          type="button"
-          onClick={handlePaste}
-          disabled={loading}
-          className="px-4 py-3 bg-slate-800 border border-slate-700 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-slate-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          aria-label="Paste from clipboard"
-          title="Paste from clipboard"
-        >
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-          </svg>
-        </button>
-        <button
-          type="submit"
-          disabled={loading || !url.trim()}
-          className="px-6 py-3 bg-cyan-600 hover:bg-cyan-500 text-white font-medium rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-        >
-          {loading ? (
-            <>
-              <svg className="w-5 h-5 animate-spin" viewBox="0 0 24 24" fill="none">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1 min-w-0">
+            <input
+              ref={inputRef}
+              id={inputId}
+              type="text"
+              inputMode="url"
+              autoComplete="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://example.com/article"
+              disabled={loading}
+              maxLength={MAX_URL_LENGTH}
+              aria-describedby={helpId}
+              aria-invalid={Boolean(error)}
+              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-400 focus:border-cyan-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handlePaste}
+              disabled={loading}
+              aria-label="Paste URL from clipboard and extract"
+              title="Paste URL from clipboard and extract"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs font-medium text-slate-200 hover:bg-slate-700 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <svg className="w-4 h-4 text-cyan-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+                />
               </svg>
-              <span>Extracting</span>
-            </>
+              <span>Paste</span>
+            </button>
+
+            <button
+              type="submit"
+              disabled={loading || !url.trim()}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs sm:text-sm font-semibold rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              {loading ? (
+                <>
+                  <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  <span>Extracting…</span>
+                </>
+              ) : (
+                "Extract"
+              )}
+            </button>
+          </div>
+        </div>
+
+        <div id={helpId} className="mt-2.5 text-xs text-slate-400" role="status" aria-live="polite">
+          {error ? (
+            <span className="text-rose-400 font-medium" role="alert">
+              {error}
+            </span>
           ) : (
-            "Extract"
+            "Press Enter or click Extract to fetch clean article content."
           )}
-        </button>
-      </div>
-      <div id="url-help" className="mt-2 text-sm text-slate-500" role="status">
-        {error ? (
-          <span className="text-rose-400" role="alert">
-            {error}
-          </span>
-        ) : (
-          "Press Enter or click Extract to fetch clean content"
-        )}
-      </div>
-    </form>
+        </div>
+      </form>
+    </section>
   );
 }

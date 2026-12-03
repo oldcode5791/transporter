@@ -1,129 +1,127 @@
-import { useCallback, useEffect, useState } from "react";
-import UrlInput from "./components/UrlInput";
-import ReaderView from "./components/ReaderView";
-import ReaderControls from "./components/ReaderControls";
-import RawViewToggle from "./components/RawViewToggle";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppFooter } from "./components/AppFooter";
+import { AppHeader } from "./components/AppHeader";
+import { RawViewToggle } from "./components/RawViewToggle";
+import { ReaderControls } from "./components/ReaderControls";
+import { ReaderView } from "./components/ReaderView";
+import { UrlInput } from "./components/UrlInput";
 import { useReaderSettings } from "./hooks/useReaderSettings";
-import { BRAND } from "./utils/constants";
+import { LINE_WIDTH_MAP } from "./utils/constants";
 
 interface ExtractResult {
   title: string;
   content: string;
   author?: string;
   published?: string;
+  excerpt?: string;
+  siteName?: string;
   wordCount: number;
   readingTimeMinutes: number;
+  finalUrl?: string;
 }
 
-export default function App() {
-  const [settings, updateSettings] = useReaderSettings();
+/**
+ * Top-level Transporter shell composing the the-lal.net sticky header, URL extractor,
+ * reader toolbar, scoped reading surface, always-mounted status toast, and footer.
+ */
+export function App() {
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const [settings, updateSettings] = useReaderSettings(showToast);
   const [result, setResult] = useState<ExtractResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [originalUrl, setOriginalUrl] = useState<string>("");
 
-  const handleSubmit = useCallback(
-    async (url: string) => {
-      setLoading(true);
-      setError(null);
-      setResult(null);
-      setOriginalUrl(url);
+  const handleSubmit = useCallback(async (url: string) => {
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setOriginalUrl(url);
 
-      try {
-        const res = await fetch("/api/extract", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url }),
-        });
+    try {
+      const res = await fetch("/api/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
 
-        const data = await res.json();
+      const data = (await res.json()) as ExtractResult & { error?: string };
 
-        if (!res.ok) {
-          setError(data.error || "Failed to extract content");
-          return;
-        }
-
-        setResult(data);
-      } catch {
-        setError("Failed to connect to server. Make sure the backend is running.");
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
-
-  const applyTheme = useCallback(
-    (theme: "light" | "sepia" | "dark") => {
-      const root = document.documentElement;
-      root.classList.remove("light", "sepia", "dark");
-
-      if (theme === "light") {
-        root.classList.add("light");
-        root.style.backgroundColor = "#ffffff";
-        root.style.color = "#1e293b";
-      } else if (theme === "sepia") {
-        root.classList.add("sepia");
-        root.style.backgroundColor = "#faf6f0";
-        root.style.color = "#5c4b3a";
-      } else {
-        root.classList.add("dark");
-        root.style.backgroundColor = "";
-        root.style.color = "";
+      if (!res.ok) {
+        setError(data.error || "Failed to extract article content.");
+        return;
       }
 
-      updateSettings({ theme });
-    },
-    [updateSettings]
-  );
+      setResult(data);
+      if (data.finalUrl) setOriginalUrl(data.finalUrl);
+    } catch {
+      setError("Failed to connect to the extraction server. Make sure the backend is running.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const applySettings = useCallback(() => {
-    document.documentElement.style.setProperty("--reader-font-size", `${settings.fontSize}px`);
-    document.documentElement.style.setProperty("--reader-line-height", `${settings.lineHeight}rem`);
-  }, [settings.fontSize, settings.lineHeight]);
-
+  // Sync typography CSS custom properties whenever reader settings change.
   useEffect(() => {
-    applyTheme(settings.theme);
-  }, [settings.theme, applyTheme]);
-
-  useEffect(() => {
-    applySettings();
-  }, [settings.fontSize, settings.lineHeight, applySettings]);
+    const root = document.documentElement;
+    root.style.setProperty("--reader-font-size", `${settings.fontSize}px`);
+    root.style.setProperty("--reader-line-height", String(settings.lineHeight));
+    root.style.setProperty("--reader-max-width", LINE_WIDTH_MAP[settings.lineWidth]);
+  }, [settings.fontSize, settings.lineHeight, settings.lineWidth]);
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <main className="flex-1 px-4 py-8 sm:py-12">
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-slate-200 tracking-tight">
-            {BRAND.name}
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">{BRAND.description}</p>
-        </div>
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+      <AppHeader />
 
+      {/* Always-mounted live region for toast feedback (STANDARDS.md §3). */}
+      <div role="status" aria-live="polite" className="fixed bottom-5 right-5 z-50 max-w-sm px-4 sm:px-0">
+        {toast && (
+          <div className="bg-slate-900/95 backdrop-blur border border-cyan-500/40 text-cyan-200 px-4 py-2.5 rounded-xl shadow-2xl text-xs sm:text-sm font-medium">
+            {toast}
+          </div>
+        )}
+      </div>
+
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3.5 sm:px-6 py-6 sm:py-10 space-y-6">
         <UrlInput onSubmit={handleSubmit} loading={loading} error={error} />
 
         {result && (
-          <div className="w-full max-w-4xl mx-auto mt-10 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-4">
+            <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
               <ReaderControls
                 fontSize={settings.fontSize}
                 lineHeight={settings.lineHeight}
+                lineWidth={settings.lineWidth}
                 theme={settings.theme}
-                rawMode={settings.rawMode}
                 onFontSizeChange={(size) => updateSettings({ fontSize: size })}
                 onLineHeightChange={(height) => updateSettings({ lineHeight: height })}
-                onThemeChange={applyTheme}
-                onRawModeChange={(raw) => updateSettings({ rawMode: raw })}
+                onLineWidthChange={(width) => updateSettings({ lineWidth: width })}
+                onThemeChange={(theme) => updateSettings({ theme })}
               />
               <RawViewToggle
                 rawMode={settings.rawMode}
                 rawContent={result.content}
                 onToggle={(raw) => updateSettings({ rawMode: raw })}
+                onNotify={showToast}
               />
             </div>
 
             {settings.rawMode ? (
-              <pre className="bg-slate-900 border border-slate-800 rounded-lg p-4 overflow-x-auto text-xs text-slate-400 font-mono">
+              <pre className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 overflow-x-auto text-xs text-slate-300 font-mono leading-relaxed">
                 {result.content}
               </pre>
             ) : (
@@ -132,18 +130,18 @@ export default function App() {
                 content={result.content}
                 author={result.author}
                 published={result.published}
+                siteName={result.siteName}
                 wordCount={result.wordCount}
                 readingTimeMinutes={result.readingTimeMinutes}
                 originalUrl={originalUrl}
+                theme={settings.theme}
               />
             )}
           </div>
         )}
       </main>
 
-      <footer className="px-4 py-4 text-center text-xs text-slate-600">
-        {BRAND.name} v{__APP_VERSION__} — Zero tracking, zero ads.
-      </footer>
+      <AppFooter />
     </div>
   );
 }
