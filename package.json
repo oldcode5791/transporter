@@ -1,13 +1,13 @@
 {
   "name": "transporter",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint .",
-    "preview": "vite preview",
+    "preview": "npm run build && wrangler dev",
     "server": "tsx server/index.ts",
     "deploy": "npm run build && wrangler deploy"
   },
